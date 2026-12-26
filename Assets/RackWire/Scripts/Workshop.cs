@@ -45,7 +45,7 @@ namespace RackWire
             input.Read(view);
             bool hitTarget = Physics.Raycast(input.Ray, out RaycastHit hit, 6f);
             hover = hitTarget && targets.TryGetValue(hit.collider, out Target target) ? target : null;
-            Vector3 end = hitTarget ? hit.point : input.Ray.GetPoint(4f);
+            Vector3 end = hitTarget ? hit.point : PointOnWorkshopPlane();
             Aim(end);
             if (held >= 0)
                 MovePreview(end);
@@ -57,12 +57,16 @@ namespace RackWire
                 SelectTarget();
         }
 
+        private Vector3 PointOnWorkshopPlane()
+        {
+            var front = new Plane(Vector3.back, transform.TransformPoint(new Vector3(0, 0, -0.15f)));
+            return front.Raycast(input.Ray, out float distance) && distance < 6f
+                ? input.Ray.GetPoint(distance) : input.Ray.GetPoint(4f);
+        }
+
         private void SelectTarget()
         {
-            if (hover == null)
-                return;
-
-            if (hover.Kind == TargetKind.Button)
+            if (hover != null && hover.Kind == TargetKind.Button)
             {
                 Button(hover.Id);
                 return;
@@ -70,7 +74,7 @@ namespace RackWire
             confirmReset = false;
             if (held >= 0)
             {
-                int slot = hover.Kind == TargetKind.Slot ? hover.Id : FindSnap(preview.position);
+                int slot = hover != null && hover.Kind == TargetKind.Slot ? hover.Id : FindSnap(preview.position);
                 if (!state.Place(held, slot))
                 {
                     Status("Aim at an outlined, compatible slot.");
@@ -81,6 +85,9 @@ namespace RackWire
                 Beep(520f);
                 return;
             }
+
+            if (hover == null)
+                return;
 
             switch (hover.Kind)
             {
