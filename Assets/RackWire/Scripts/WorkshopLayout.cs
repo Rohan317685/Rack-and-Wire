@@ -182,7 +182,9 @@ namespace RackWire
             {
                 label.characterSize = 1f;
                 label.text = "H";
-                referenceLetterHeight = Mathf.Max(label.GetComponent<Renderer>().localBounds.size.y, 0.01f);
+                referenceLetterHeight = label.GetComponent<Renderer>().localBounds.size.y;
+                if (referenceLetterHeight < 0.001f)
+                    referenceLetterHeight = 1f;
             }
             label.characterSize = size / referenceLetterHeight;
             label.anchor = anchor;

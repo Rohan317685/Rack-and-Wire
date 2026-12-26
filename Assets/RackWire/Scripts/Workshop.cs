@@ -19,7 +19,7 @@ namespace RackWire
         private readonly Dictionary<Collider, Target> targets = new Dictionary<Collider, Target>();
         private readonly WorkshopInput input = new WorkshopInput();
         private WorkshopState state;
-        [SerializeField] private Camera view;
+        [SerializeField] private Camera view = null;
         private Target hover;
         private int held = -1;
         private int pendingPort = -1;
@@ -31,6 +31,13 @@ namespace RackWire
 
         private void Start()
         {
+            if (view == null)
+            {
+                Debug.LogError("Assign the PICO rig camera to Workshop before playing.", this);
+                enabled = false;
+                return;
+            }
+
             state = new WorkshopState();
             Load();
             BuildWorkshop();

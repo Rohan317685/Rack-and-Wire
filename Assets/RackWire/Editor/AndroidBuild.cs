@@ -2,6 +2,7 @@ using System.IO;
 using UnityEditor;
 using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
+using UnityEditor.SceneManagement;
 using UnityEditor.XR.Management;
 using UnityEditor.XR.Management.Metadata;
 using UnityEngine;
@@ -53,6 +54,13 @@ namespace RackWire.Editor
         {
             if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.Android)
                 throw new BuildFailedException("Switch the Unity build target to Android first (or pass -buildTarget Android).");
+
+            if (EditorSceneManager.GetActiveScene().path != Scene)
+            {
+                if (!Application.isBatchMode && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+                    return;
+                EditorSceneManager.OpenScene(Scene);
+            }
 
             ConfigurePico();
             EditorUserBuildSettings.buildAppBundle = false;
