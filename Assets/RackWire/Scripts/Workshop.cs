@@ -85,8 +85,9 @@ namespace RackWire
                     Status("Aim at an outlined, compatible slot.");
                     return;
                 }
+                string partName = WorkshopState.Parts[held].Name;
                 held = -1;
-                Changed("Component installed.");
+                Changed(partName + " installed.");
                 Beep(520f);
                 return;
             }
@@ -157,7 +158,7 @@ namespace RackWire
             if (hover.Kind == TargetKind.Part && state.slots[hover.Id] >= 0)
             {
                 state.Remove(hover.Id);
-                Changed("Component returned to inventory.");
+                Changed(WorkshopState.Parts[hover.Id].Name + " returned to inventory.");
             }
         }
 
