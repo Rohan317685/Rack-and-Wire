@@ -1,13 +1,20 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.XR;
+#if ENABLE_INPUT_SYSTEM
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.Controls;
+using UnityEngine.InputSystem.XR;
+using InputUsage = UnityEngine.InputSystem.CommonUsages;
+using CommonUsages = UnityEngine.XR.CommonUsages;
+#endif
 
 namespace RackWire
 {
     internal sealed class WorkshopInput
     {
         private readonly List<XRInputSubsystem> subsystems = new List<XRInputSubsystem>();
-        private InputDevice controller;
+        private UnityEngine.XR.InputDevice controller;
         private bool previousSelect;
         private bool previousRemove;
 
@@ -18,13 +25,18 @@ namespace RackWire
 
         public void Read(Camera camera)
         {
-            InputDevice head = InputDevices.GetDeviceAtXRNode(XRNode.Head);
+            UnityEngine.XR.InputDevice head = InputDevices.GetDeviceAtXRNode(XRNode.Head);
             if (head.TryGetFeatureValue(CommonUsages.devicePosition, out Vector3 position)
                 && head.TryGetFeatureValue(CommonUsages.deviceRotation, out Quaternion rotation))
             {
                 camera.transform.localPosition = position;
                 camera.transform.localRotation = rotation;
             }
+
+#if ENABLE_INPUT_SYSTEM
+            if (ReadOpenXrController(camera.transform.parent))
+                return;
+#endif
 
             if (!controller.isValid)
             {
@@ -45,7 +57,12 @@ namespace RackWire
             }
 
             Spatial = false;
-#if ENABLE_LEGACY_INPUT_MANAGER
+#if ENABLE_INPUT_SYSTEM
+            Mouse mouse = Mouse.current;
+            Ray = mouse == null ? new Ray(camera.transform.position, camera.transform.forward)
+                : camera.ScreenPointToRay(mouse.position.ReadValue());
+            ReadButtons(mouse != null && mouse.leftButton.isPressed, mouse != null && mouse.rightButton.isPressed);
+#elif ENABLE_LEGACY_INPUT_MANAGER
             Ray = camera.ScreenPointToRay(Input.mousePosition);
             ReadButtons(Input.GetMouseButton(0), Input.GetMouseButton(1));
 #else
@@ -53,6 +70,25 @@ namespace RackWire
             ReadButtons(false, false);
 #endif
         }
+
+#if ENABLE_INPUT_SYSTEM
+        private bool ReadOpenXrController(Transform origin)
+        {
+            XRController hand = InputSystem.GetDevice<XRController>(InputUsage.RightHand);
+            if (hand == null || !hand.isTracked.isPressed)
+                hand = InputSystem.GetDevice<XRController>(InputUsage.LeftHand);
+            if (hand == null || !hand.isTracked.isPressed)
+                return false;
+
+            Vector3 position = (hand.TryGetChildControl<Vector3Control>("pointerPosition") ?? hand.devicePosition).ReadValue();
+            Quaternion aim = (hand.TryGetChildControl<QuaternionControl>("pointerRotation") ?? hand.deviceRotation).ReadValue();
+            Ray = new Ray(origin.TransformPoint(position), origin.TransformDirection(aim * Vector3.forward));
+            Spatial = true;
+            ReadButtons(hand.TryGetChildControl<ButtonControl>("triggerPressed")?.isPressed == true,
+                hand.TryGetChildControl<ButtonControl>("secondaryButton")?.isPressed == true);
+            return true;
+        }
+#endif
 
         public void SetTrackingOrigin(Transform origin)
         {

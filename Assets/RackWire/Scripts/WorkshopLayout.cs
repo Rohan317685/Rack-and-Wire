@@ -39,6 +39,7 @@ namespace RackWire
         private TextMesh objective;
         private AudioSource speaker;
         private AudioClip chime;
+        private float referenceLetterHeight;
 
         private void BuildWorkshop()
         {
@@ -188,9 +189,15 @@ namespace RackWire
                 position = Vector3.Scale(position, label.transform.localScale);
             }
             label.transform.localPosition = position;
-            label.characterSize = size;
-            label.fontSize = 64;
+            label.fontSize = 48;
             label.fontStyle = FontStyle.Bold;
+            if (referenceLetterHeight <= 0f)
+            {
+                label.characterSize = 1f;
+                label.text = "H";
+                referenceLetterHeight = Mathf.Max(label.GetComponent<Renderer>().localBounds.size.y, 0.01f);
+            }
+            label.characterSize = size / referenceLetterHeight;
             label.anchor = anchor;
             label.alignment = anchor == TextAnchor.MiddleCenter ? TextAlignment.Center : TextAlignment.Left;
             label.color = ink ?? new Color(0.91f, 0.96f, 1f);
