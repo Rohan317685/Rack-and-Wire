@@ -1,17 +1,13 @@
-using System;
 using System.IO;
 using UnityEditor;
 using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
 using UnityEditor.XR.Management;
 using UnityEditor.XR.Management.Metadata;
-using UnityEditor.XR.OpenXR.Features;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.XR.Management;
-using UnityEngine.XR.OpenXR;
-using UnityEngine.XR.OpenXR.Features.Interactions;
-using Unity.XR.OpenXR.Features.PICOSupport;
+using ByteDance.PICO.XR;
 
 namespace RackWire.Editor
 {
@@ -27,6 +23,7 @@ namespace RackWire.Editor
             PlayerSettings.companyName = "Rack and Wire";
             PlayerSettings.productName = "Rack & Wire";
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.rackwire.workshop");
+            PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
             PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel29;
@@ -38,17 +35,12 @@ namespace RackWire.Editor
                 settings.CreateDefaultManagerSettingsForBuildTarget(Group);
             var android = settings.SettingsForBuildTarget(Group);
             var manager = android.Manager;
-            string loader = typeof(OpenXRLoader).FullName;
+            string loader = typeof(PXR_Loader).FullName;
             if (!XRPackageMetadataStore.IsLoaderAssigned(loader, Group)
                 && !XRPackageMetadataStore.AssignLoader(manager, loader, Group))
-                throw new BuildFailedException("Could not assign the Android OpenXR loader.");
+                throw new BuildFailedException("Could not assign the PICO Android loader.");
 
             android.InitManagerOnStart = true;
-            FeatureHelpers.RefreshFeatures(Group);
-            EnableFeature(PICOFeature.featureId);
-            EnableFeature(OpenXRExtensions.featureId);
-            EnableFeature(PICO4ControllerProfile.featureId);
-            EnableFeature(PICO4UltraControllerProfile.featureId);
 
             EditorUtility.SetDirty(settings);
             EditorUtility.SetDirty(android);
@@ -86,15 +78,6 @@ namespace RackWire.Editor
             }
             EditorBuildSettings.AddConfigObject(XRGeneralSettings.k_SettingsKey, settings, true);
             return settings;
-        }
-
-        private static void EnableFeature(string id)
-        {
-            var feature = FeatureHelpers.GetFeatureWithIdForBuildTarget(Group, id);
-            if (feature == null)
-                throw new BuildFailedException("PICO OpenXR feature unavailable: " + id);
-            feature.enabled = true;
-            EditorUtility.SetDirty(feature);
         }
 
         private static void IncludeRuntimeShaders()

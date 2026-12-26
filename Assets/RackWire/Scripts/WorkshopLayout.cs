@@ -49,19 +49,6 @@ namespace RackWire
             RenderSettings.ambientMode = AmbientMode.Flat;
             RenderSettings.ambientLight = new Color(0.49f, 0.53f, 0.62f);
 
-            origin = new GameObject("Tracking Origin").transform;
-            origin.SetParent(transform, false);
-            origin.position = new Vector3(0f, 0f, -2.65f);
-            view = new GameObject("Player Camera").AddComponent<Camera>();
-            view.tag = "MainCamera";
-            view.transform.SetParent(origin, false);
-            view.transform.localPosition = new Vector3(0f, 1.46f, 0f);
-            view.transform.localRotation = Quaternion.Euler(3f, 0f, 0f);
-            view.nearClipPlane = 0.035f;
-            view.farClipPlane = 20f;
-            view.clearFlags = CameraClearFlags.SolidColor;
-            view.backgroundColor = new Color(0.036f, 0.05f, 0.075f);
-            view.gameObject.AddComponent<AudioListener>();
             var key = new GameObject("Soft Workshop Key").AddComponent<Light>();
             key.transform.SetParent(transform, false);
             key.type = LightType.Directional;

@@ -19,8 +19,7 @@ namespace RackWire
         private readonly Dictionary<Collider, Target> targets = new Dictionary<Collider, Target>();
         private readonly WorkshopInput input = new WorkshopInput();
         private WorkshopState state;
-        private Camera view;
-        private Transform origin;
+        [SerializeField] private Camera view;
         private Target hover;
         private int held = -1;
         private int pendingPort = -1;
@@ -35,7 +34,6 @@ namespace RackWire
             state = new WorkshopState();
             Load();
             BuildWorkshop();
-            input.SetTrackingOrigin(origin);
             Refresh();
             Status("Select a component or choose a mission.");
         }

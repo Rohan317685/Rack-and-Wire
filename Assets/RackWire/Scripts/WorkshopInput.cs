@@ -1,11 +1,7 @@
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.XR;
 #if ENABLE_INPUT_SYSTEM
 using UnityEngine.InputSystem;
-using UnityEngine.InputSystem.Controls;
-using UnityEngine.InputSystem.XR;
-using InputUsage = UnityEngine.InputSystem.CommonUsages;
 using CommonUsages = UnityEngine.XR.CommonUsages;
 #endif
 
@@ -13,7 +9,6 @@ namespace RackWire
 {
     internal sealed class WorkshopInput
     {
-        private readonly List<XRInputSubsystem> subsystems = new List<XRInputSubsystem>();
         private UnityEngine.XR.InputDevice controller;
         private bool previousSelect;
         private bool previousRemove;
@@ -32,11 +27,6 @@ namespace RackWire
                 camera.transform.localPosition = position;
                 camera.transform.localRotation = rotation;
             }
-
-#if ENABLE_INPUT_SYSTEM
-            if (ReadOpenXrController(camera.transform.parent))
-                return;
-#endif
 
             if (!controller.isValid)
             {
@@ -69,40 +59,6 @@ namespace RackWire
             Ray = new Ray(camera.transform.position, camera.transform.forward);
             ReadButtons(false, false);
 #endif
-        }
-
-#if ENABLE_INPUT_SYSTEM
-        private bool ReadOpenXrController(Transform origin)
-        {
-            XRController hand = InputSystem.GetDevice<XRController>(InputUsage.RightHand);
-            if (hand == null || !hand.isTracked.isPressed)
-                hand = InputSystem.GetDevice<XRController>(InputUsage.LeftHand);
-            if (hand == null || !hand.isTracked.isPressed)
-                return false;
-
-            Vector3 position = (hand.TryGetChildControl<Vector3Control>("pointerPosition") ?? hand.devicePosition).ReadValue();
-            Quaternion aim = (hand.TryGetChildControl<QuaternionControl>("pointerRotation") ?? hand.deviceRotation).ReadValue();
-            Ray = new Ray(origin.TransformPoint(position), origin.TransformDirection(aim * Vector3.forward));
-            Spatial = true;
-            ReadButtons(hand.TryGetChildControl<ButtonControl>("triggerPressed")?.isPressed == true,
-                hand.TryGetChildControl<ButtonControl>("secondaryButton")?.isPressed == true);
-            return true;
-        }
-#endif
-
-        public void SetTrackingOrigin(Transform origin)
-        {
-            SubsystemManager.GetSubsystems(subsystems);
-            foreach (XRInputSubsystem subsystem in subsystems)
-            {
-                if (!subsystem.running)
-                    continue;
-                if (subsystem.TrySetTrackingOriginMode(TrackingOriginModeFlags.Floor))
-                    return;
-                if ((subsystem.GetTrackingOriginMode() & TrackingOriginModeFlags.Floor) == 0)
-                    origin.localPosition += Vector3.up * 1.55f;
-                return;
-            }
         }
 
         private void ReadButtons(bool select, bool remove)
