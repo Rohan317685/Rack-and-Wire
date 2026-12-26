@@ -1,0 +1,261 @@
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using UnityEngine;
+
+namespace RackWire
+{
+    public sealed partial class Workshop : MonoBehaviour
+    {
+        private enum TargetKind { Part, Slot, Port, Button }
+
+        private sealed class Target
+        {
+            public TargetKind Kind;
+            public int Id;
+            public Renderer Surface;
+        }
+
+        private readonly Dictionary<Collider, Target> targets = new Dictionary<Collider, Target>();
+        private readonly WorkshopInput input = new WorkshopInput();
+        private WorkshopState state;
+        private Camera view;
+        private Transform origin;
+        private Target hover;
+        private int held = -1;
+        private int pendingPort = -1;
+        private int cableColor;
+        private bool online;
+        private bool confirmReset;
+        private Coroutine boot;
+        private string SavePath => Path.Combine(Application.persistentDataPath, "rack-wire.json");
+
+        private void Start()
+        {
+            state = new WorkshopState();
+            Load();
+            BuildWorkshop();
+            input.SetTrackingOrigin(origin);
+            Refresh();
+            Status("Select a component or choose a mission.");
+        }
+
+        private void Update()
+        {
+            input.Read(view);
+            bool hitTarget = Physics.Raycast(input.Ray, out RaycastHit hit, 6f);
+            hover = hitTarget && targets.TryGetValue(hit.collider, out Target target) ? target : null;
+            Vector3 end = hitTarget ? hit.point : input.Ray.GetPoint(4f);
+            Aim(end);
+            if (held >= 0)
+                MovePreview(end);
+            UpdateHighlights();
+
+            if (input.Remove)
+                RemoveOrCancel();
+            else if (input.Select)
+                SelectTarget();
+        }
+
+        private void SelectTarget()
+        {
+            if (hover == null)
+                return;
+
+            if (hover.Kind == TargetKind.Button)
+            {
+                Button(hover.Id);
+                return;
+            }
+            confirmReset = false;
+            if (held >= 0)
+            {
+                int slot = hover.Kind == TargetKind.Slot ? hover.Id : FindSnap(preview.position);
+                if (!state.Place(held, slot))
+                {
+                    Status("Aim at an outlined, compatible slot.");
+                    return;
+                }
+                held = -1;
+                Changed("Component installed.");
+                Beep(520f);
+                return;
+            }
+
+            switch (hover.Kind)
+            {
+                case TargetKind.Part:
+                    held = hover.Id;
+                    pendingPort = -1;
+                    Refresh();
+                    Status(WorkshopState.Parts[held].Name + " selected. Aim at a slot and select again.");
+                    break;
+                case TargetKind.Port:
+                    SelectPort(hover.Id);
+                    break;
+                case TargetKind.Slot:
+                    Status("Select a component first.");
+                    break;
+            }
+        }
+
+        private void SelectPort(int port)
+        {
+            if (pendingPort < 0)
+            {
+                if (state.cables.Exists(cable => cable.a == port || cable.b == port))
+                {
+                    Status("Port occupied. Use Remove to disconnect.");
+                    return;
+                }
+                pendingPort = port;
+                Status("Select a highlighted port for the other end.");
+                return;
+            }
+            if (pendingPort == port)
+            {
+                pendingPort = -1;
+                Status("Cable selection cleared.");
+                return;
+            }
+            if (!state.Connect(pendingPort, port, cableColor))
+            {
+                Status("Choose a free port of the same type on another unit.");
+                return;
+            }
+            pendingPort = -1;
+            Changed("Cable connected.");
+            Beep(650f);
+        }
+
+        private void RemoveOrCancel()
+        {
+            confirmReset = false;
+            if (held >= 0 || pendingPort >= 0)
+            {
+                held = pendingPort = -1;
+                Refresh();
+                Status("Selection cleared.");
+                return;
+            }
+            if (hover == null)
+                return;
+            if (hover.Kind == TargetKind.Port && state.Disconnect(hover.Id))
+                Changed("Cable disconnected.");
+            if (hover.Kind == TargetKind.Part && state.slots[hover.Id] >= 0)
+            {
+                state.Remove(hover.Id);
+                Changed("Component returned to inventory.");
+            }
+        }
+
+        private void Button(int id)
+        {
+            if (id != 6)
+                confirmReset = false;
+            if (id < 4)
+            {
+                state.mission = (Mission)id;
+                held = pendingPort = -1;
+                Changed("Mission selected.");
+            }
+            else if (id == 4)
+            {
+                cableColor = (cableColor + 1) % WorkshopState.ColorCount;
+                UpdateBoard();
+                Status("Cable colour selected.");
+            }
+            else if (id == 5 && boot == null)
+            {
+                string[] missing = state.Missing(state.mission);
+                if (missing.Length > 0)
+                {
+                    Status("CHECK ASSEMBLY\n" + string.Join("\n", missing));
+                    Beep(160f);
+                }
+                else
+                {
+                    held = pendingPort = -1;
+                    Refresh();
+                    boot = StartCoroutine(Boot());
+                }
+            }
+            else if (id == 6)
+            {
+                if (confirmReset)
+                {
+                    confirmReset = false;
+                    state = new WorkshopState();
+                    held = pendingPort = -1;
+                    Changed("Workshop reset.");
+                }
+                else
+                {
+                    confirmReset = true;
+                    Status("Select RESET again to erase this workshop.");
+                }
+            }
+        }
+
+        private IEnumerator Boot()
+        {
+            online = false;
+            Refresh();
+            for (int step = 1; step <= 4; step++)
+            {
+                Status("SIMULATED BOOT  " + step * 25 + "%");
+                yield return new WaitForSeconds(0.3f);
+            }
+            boot = null;
+            if (!state.TryBoot())
+                yield break;
+            online = true;
+            Refresh();
+            Status(state.mission == Mission.Sandbox ? "WORKSHOP ONLINE" : "ONLINE  /  MISSION COMPLETE");
+            Save();
+            Beep(880f);
+        }
+
+        private void Changed(string message)
+        {
+            if (boot != null)
+                StopCoroutine(boot);
+            boot = null;
+            online = false;
+            Refresh();
+            Status(message);
+            Save();
+        }
+
+        private void Load()
+        {
+            try
+            {
+                if (File.Exists(SavePath))
+                    state = WorkshopState.Restore(JsonUtility.FromJson<WorkshopState>(File.ReadAllText(SavePath)));
+            }
+            catch (System.Exception error)
+            {
+                Debug.LogWarning("Workshop save could not be loaded: " + error.Message);
+            }
+        }
+
+        private void Save()
+        {
+            string temp = SavePath + ".tmp";
+            try
+            {
+                File.WriteAllText(temp, JsonUtility.ToJson(state, true));
+                if (File.Exists(SavePath))
+                    File.Replace(temp, SavePath, null);
+                else
+                    File.Move(temp, SavePath);
+            }
+            catch (System.Exception error)
+            {
+                Status("Local save failed. See the Unity log.");
+                Debug.LogWarning("Workshop save failed: " + error.Message);
+            }
+        }
+    }
+}
