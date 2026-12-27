@@ -170,7 +170,7 @@ namespace RackWire
             {
                 state.mission = (Mission)id;
                 held = pendingPort = -1;
-                Changed("Mission selected.");
+                Changed("Selected " + MissionNames[id] + ".");
             }
             else if (id == 4)
             {
