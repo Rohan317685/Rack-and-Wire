@@ -176,7 +176,7 @@ namespace RackWire
             {
                 cableColor = (cableColor + 1) % WorkshopState.ColorCount;
                 UpdateBoard();
-                Status("Cable colour selected.");
+                Status(ColorNames[cableColor] + " cable selected.");
             }
             else if (id == 5 && boot == null)
             {
