@@ -137,7 +137,7 @@ namespace RackWire
                 return;
             }
             pendingPort = -1;
-            Changed("Cable connected.");
+            Changed(ColorNames[cableColor] + " cable connected.");
             Beep(650f);
         }
 
