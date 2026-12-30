@@ -122,7 +122,7 @@ namespace RackWire
                     return;
                 }
                 pendingPort = port;
-                Status("Select a highlighted port for the other end.");
+                Status("Select a green port to connect the cable.");
                 return;
             }
             if (pendingPort == port)
