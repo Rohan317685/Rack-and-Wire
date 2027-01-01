@@ -224,7 +224,7 @@ namespace RackWire
                 yield break;
             online = true;
             Refresh();
-            Status(state.mission == Mission.Sandbox ? "WORKSHOP ONLINE" : "ONLINE  /  MISSION COMPLETE");
+            Status(state.mission == Mission.Sandbox ? "WORKSHOP ONLINE" : MissionNames[(int)state.mission] + " COMPLETE");
             Save();
             Beep(880f);
         }
